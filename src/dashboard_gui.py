@@ -126,7 +126,7 @@ class DashboardGUI:
         # Simple settings dialog
         dialog = ctk.CTkToplevel(self.window)
         dialog.title("设置")
-        dialog.geometry("300x200")
+        dialog.geometry("300x260")
         dialog.grab_set() # Modal
         
         ctk.CTkLabel(dialog, text="工作时长 (分钟):").pack(pady=10)
@@ -137,15 +137,23 @@ class DashboardGUI:
         sound_var = ctk.BooleanVar(value=self.config_manager.get("sound_enabled"))
         ctk.CTkSwitch(dialog, text="声音提醒", variable=sound_var).pack(pady=10)
         
+        error_label = ctk.CTkLabel(dialog, text="", text_color=("#B00020", "#FF8080"))
+        error_label.pack()
+
         def save():
+            text = entry.get().strip()
             try:
-                val = int(entry.get())
-                self.config_manager.set("work_duration", val)
-                self.config_manager.set("sound_enabled", sound_var.get())
-                dialog.destroy()
+                val = int(text) if text.isdecimal() else 0
             except ValueError:
-                pass
-        
+                val = 0
+            if val < 1:
+                error_label.configure(text="工作时长必须为正整数（分钟）")
+                entry.focus_set()
+                return
+            self.config_manager.set("work_duration", val)
+            self.config_manager.set("sound_enabled", sound_var.get())
+            dialog.destroy()
+
         ctk.CTkButton(dialog, text="保存", command=save).pack(pady=20)
 
     def on_close(self):
