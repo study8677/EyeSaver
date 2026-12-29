@@ -7,37 +7,16 @@ from PIL import Image, ImageDraw
 from pystray import Icon, MenuItem, Menu
 from plyer import notification
 import multiprocessing
-from multiprocessing import Value
 
 from config_manager import ConfigManager
 from dashboard_gui import DashboardGUI
+from work_timer import WorkTimer
 
-# Standalone function for the dashboard process
-def run_dashboard_process(shared_last_rest_time, shared_paused):
-    # Re-instantiate config manager in new process
-    cm = ConfigManager()
-    
-    # Create a proxy object to mimic the app controller interface expected by DashboardGUI
-    class StateProxy:
-        def __init__(self, last_rest_time_val, paused_val):
-            self._last_rest_time = last_rest_time_val
-            self._paused = paused_val
-            
-        @property
-        def last_rest_time(self):
-            return self._last_rest_time.value
-            
-        @property
-        def paused(self):
-            return bool(self._paused.value)
-            
-        @paused.setter
-        def paused(self, value):
-            self._paused.value = 1 if value else 0
 
-    app_proxy = StateProxy(shared_last_rest_time, shared_paused)
-    gui = DashboardGUI(cm, app_proxy) 
+def run_dashboard_process(timer):
+    gui = DashboardGUI(ConfigManager(), timer)
     gui.show()
+
 
 class EyeSaverApp:
     def __init__(self):
@@ -45,28 +24,10 @@ class EyeSaverApp:
         self.dashboard_process = None
         
         self.running = True
-        # Use shared memory for state that needs to be accessed by the dashboard
-        self.shared_paused = Value('i', 0) # 0 for False, 1 for True
-        self.shared_last_rest_time = Value('d', time.time())
+        self.timer = WorkTimer()
         
         self.icon = None
         self.timer_thread = None
-
-    @property
-    def paused(self):
-        return bool(self.shared_paused.value)
-
-    @paused.setter
-    def paused(self, value):
-        self.shared_paused.value = 1 if value else 0
-
-    @property
-    def last_rest_time(self):
-        return self.shared_last_rest_time.value
-
-    @last_rest_time.setter
-    def last_rest_time(self, value):
-        self.shared_last_rest_time.value = value
 
     def create_image(self):
         # Create a simple icon image
@@ -103,17 +64,9 @@ class EyeSaverApp:
 
     def timer_loop(self):
         while self.running:
-            if self.paused:
-                time.sleep(1)
-                continue
-
-            work_duration_minutes = self.config_manager.get("work_duration")
-            # Check every second
-            if time.time() - self.last_rest_time >= work_duration_minutes * 60:
-                if self.running and not self.paused:
-                    self.notify_rest()
-                    self.last_rest_time = time.time()
-            
+            duration = self.config_manager.get("work_duration") * 60
+            if self.timer.restart_if_due(duration):
+                self.notify_rest()
             time.sleep(1)
 
     def on_quit(self, icon, item):
@@ -125,18 +78,16 @@ class EyeSaverApp:
 
     def on_open_dashboard(self, icon, item):
         if self.dashboard_process is None or not self.dashboard_process.is_alive():
-            # Pass shared values to the new process
             self.dashboard_process = multiprocessing.Process(
                 target=run_dashboard_process,
-                args=(self.shared_last_rest_time, self.shared_paused)
+                args=(self.timer,)
             )
             self.dashboard_process.start()
         else:
             pass
 
     def on_toggle_pause(self, icon, item):
-        self.paused = not self.paused
-        state = "暂停" if self.paused else "运行"
+        state = "暂停" if self.timer.toggle_pause() else "运行"
         self.icon.notify(f"计时器已{state}")
 
     def run(self):

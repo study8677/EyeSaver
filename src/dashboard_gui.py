@@ -1,12 +1,11 @@
 import customtkinter as ctk
 from config_manager import ConfigManager
-import threading
-import time
+from work_timer import WorkTimer
 
 class DashboardGUI:
-    def __init__(self, config_manager: ConfigManager, app_controller):
+    def __init__(self, config_manager: ConfigManager, timer: WorkTimer):
         self.config_manager = config_manager
-        self.app = app_controller
+        self.timer = timer
         self.window = None
         self.update_job = None
 
@@ -96,8 +95,8 @@ class DashboardGUI:
             self.total_card.value_label.configure(text=f"{stats.get('total_rests', 0)} 次")
             
             # Update Progress
-            if self.app:
-                elapsed = time.time() - self.app.last_rest_time
+            if self.timer:
+                elapsed, paused = self.timer.snapshot()
                 duration_min = self.config_manager.get("work_duration")
                 duration_sec = duration_min * 60
                 
@@ -108,7 +107,7 @@ class DashboardGUI:
                 elapsed_sec = int(elapsed % 60)
                 self.time_label.configure(text=f"{elapsed_min:02d}:{elapsed_sec:02d} / {duration_min:02d}:00")
                 
-                if self.app.paused:
+                if paused:
                     self.status_label.configure(text="已暂停", text_color="orange")
                     self.pause_btn.configure(text="继续计时")
                 else:
@@ -118,8 +117,8 @@ class DashboardGUI:
             self.window.after(1000, self.update_ui_loop)
 
     def toggle_pause(self):
-        if self.app:
-            self.app.paused = not self.app.paused
+        if self.timer:
+            self.timer.toggle_pause()
             # UI update happens in loop
 
     def open_settings(self):
