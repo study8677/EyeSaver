@@ -1,3 +1,5 @@
+import copy
+import datetime
 import json
 import os
 
@@ -21,17 +23,17 @@ class ConfigManager:
 
     def load_config(self):
         if not os.path.exists(CONFIG_FILE):
-            return DEFAULT_CONFIG.copy()
+            return copy.deepcopy(DEFAULT_CONFIG)
         try:
             with open(CONFIG_FILE, "r") as f:
                 data = json.load(f)
                 # Merge with default to ensure new keys exist
                 for key, value in DEFAULT_CONFIG.items():
                     if key not in data:
-                        data[key] = value
+                        data[key] = copy.deepcopy(value)
                 return data
         except Exception:
-            return DEFAULT_CONFIG.copy()
+            return copy.deepcopy(DEFAULT_CONFIG)
 
     def save_config(self, config):
         self.config = config
@@ -39,16 +41,17 @@ class ConfigManager:
             json.dump(config, f, indent=4)
 
     def get(self, key):
-        return self.config.get(key, DEFAULT_CONFIG.get(key))
+        return self.config.get(key, copy.deepcopy(DEFAULT_CONFIG.get(key)))
 
     def set(self, key, value):
         self.config[key] = value
         self.save_config(self.config)
 
     def check_daily_reset(self):
-        import datetime
         today = datetime.date.today().isoformat()
-        stats = self.config.get("stats", DEFAULT_CONFIG["stats"])
+        stats = self.config.get("stats")
+        if not isinstance(stats, dict):
+            stats = copy.deepcopy(DEFAULT_CONFIG["stats"])
         
         if stats.get("last_reset_date") != today:
             stats["today_rests"] = 0
@@ -57,7 +60,9 @@ class ConfigManager:
 
     def increment_rest_count(self):
         self.check_daily_reset()
-        stats = self.config.get("stats", DEFAULT_CONFIG["stats"])
+        stats = self.config.get("stats")
+        if not isinstance(stats, dict):
+            stats = copy.deepcopy(DEFAULT_CONFIG["stats"])
         stats["total_rests"] += 1
         stats["today_rests"] += 1
         self.set("stats", stats)

@@ -91,6 +91,7 @@ class DashboardGUI:
     def update_ui_loop(self):
         if self.window and self.window.winfo_exists():
             # Update Stats
+            self.config_manager.check_daily_reset()
             stats = self.config_manager.get("stats")
             self.today_card.value_label.configure(text=f"{stats.get('today_rests', 0)} 次")
             self.total_card.value_label.configure(text=f"{stats.get('total_rests', 0)} 次")
