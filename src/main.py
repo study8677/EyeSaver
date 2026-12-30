@@ -94,12 +94,16 @@ class EyeSaverApp:
     def notify_rest(self):
         self.play_sound()
         self.config_manager.increment_rest_count()
-        notification.notify(
-            title='护眼提醒',
-            message=f'已经工作 {self.config_manager.get("work_duration")} 分钟了，请休息一下眼睛！',
-            app_name='Eye Saver',
-            timeout=10
-        )
+        try:
+            notification.notify(
+                title='护眼提醒',
+                message=f'已经工作 {self.config_manager.get("work_duration")} 分钟了，请休息一下眼睛！',
+                app_name='Eye Saver',
+                timeout=10
+            )
+        except Exception as error:
+            # A notification backend can fail without making the timer stop.
+            print(f'桌面提醒发送失败：{error}')
 
     def timer_loop(self):
         while self.running:
