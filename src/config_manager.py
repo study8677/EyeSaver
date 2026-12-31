@@ -1,5 +1,6 @@
 import json
 import os
+import tempfile
 
 CONFIG_FILE = "config.json"
 
@@ -34,16 +35,22 @@ class ConfigManager:
             return DEFAULT_CONFIG.copy()
 
     def save_config(self, config):
-        self.config = config
-        with open(CONFIG_FILE, "w") as f:
+        directory = os.path.dirname(os.path.abspath(CONFIG_FILE))
+        with tempfile.NamedTemporaryFile("w", dir=directory, delete_on_close=False) as f:
             json.dump(config, f, indent=4)
+            # Close before replacing on Windows. On failure the context removes the draft.
+            f.close()
+            os.replace(f.name, CONFIG_FILE)
+        self.config = config
+
+    def update(self, changes):
+        self.save_config({**self.config, **changes})
 
     def get(self, key):
         return self.config.get(key, DEFAULT_CONFIG.get(key))
 
     def set(self, key, value):
-        self.config[key] = value
-        self.save_config(self.config)
+        self.update({key: value})
 
     def check_daily_reset(self):
         import datetime
