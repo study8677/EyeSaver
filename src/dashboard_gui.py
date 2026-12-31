@@ -1,4 +1,5 @@
 import customtkinter as ctk
+from tkinter import messagebox
 from config_manager import ConfigManager
 import threading
 import time
@@ -140,11 +141,19 @@ class DashboardGUI:
         def save():
             try:
                 val = int(entry.get())
-                self.config_manager.set("work_duration", val)
-                self.config_manager.set("sound_enabled", sound_var.get())
-                dialog.destroy()
             except ValueError:
-                pass
+                return
+            try:
+                self.config_manager.update({
+                    "work_duration": val,
+                    "sound_enabled": sound_var.get(),
+                })
+            except OSError:
+                messagebox.showerror(
+                    "保存失败", "无法保存设置，请检查磁盘空间和文件权限后重试。", parent=dialog
+                )
+                return
+            dialog.destroy()
         
         ctk.CTkButton(dialog, text="保存", command=save).pack(pady=20)
 
